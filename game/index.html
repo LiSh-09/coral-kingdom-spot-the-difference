@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reef Riddle — Spot the Difference</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    background:
+      radial-gradient(1100px 520px at 18% -8%, rgba(45, 212, 191, .28), transparent 60%),
+      radial-gradient(900px 600px at 88% 110%, rgba(59, 130, 246, .30), transparent 60%),
+      linear-gradient(180deg, #04263b 0%, #03202f 55%, #02141f 100%);
+    color: #e8f6fb;
+    min-height: 100vh;
+    padding: 18px 22px 26px;
+    overflow-x: hidden;
+  }
+  .wrap { max-width: 1240px; margin: 0 auto; }
+  header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  h1 {
+    font-size: 40px; letter-spacing: .5px; line-height: 1.05; font-weight: 800;
+    background: linear-gradient(92deg, #a5f3fc, #5eead4 45%, #fda4af);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    text-shadow: 0 2px 24px rgba(45, 212, 191, .18);
+  }
+  .tagline { color: #9fd3e6; font-size: 15px; margin-top: 4px; }
+  .levels { display: flex; gap: 8px; flex-wrap: wrap; }
+  .levels button {
+    border: 1px solid rgba(125, 211, 252, .45); background: rgba(8, 47, 73, .55);
+    color: #bae6fd; padding: 8px 14px; border-radius: 999px; font-size: 14px;
+    cursor: pointer; transition: all .15s ease;
+  }
+  .levels button:hover { background: rgba(14, 116, 144, .65); transform: translateY(-1px); }
+  .levels button.active { background: linear-gradient(92deg, #0e7490, #0d9488); color: #fff; border-color: transparent; box-shadow: 0 4px 16px rgba(13, 148, 136, .45); }
+  .levels button.done { border-color: rgba(94, 234, 212, .8); color: #5eead4; }
+  .hud {
+    margin-top: 16px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    background: rgba(6, 40, 58, .62); border: 1px solid rgba(125, 211, 252, .22);
+    border-radius: 16px; padding: 12px 18px; backdrop-filter: blur(6px);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .35);
+  }
+  .hud .scene { font-size: 19px; font-weight: 700; color: #fef9c3; }
+  .hud .stat { font-size: 15px; color: #c9ecf7; }
+  .hud .stat b { color: #fff; font-size: 18px; }
+  .hud .remain b { color: #fda4af; }
+  .dots { display: flex; gap: 6px; margin-left: 2px; }
+  .dots i { width: 13px; height: 13px; border-radius: 50%; border: 2px solid rgba(253, 164, 175, .75); display: block; }
+  .dots i.found { background: #fb7185; border-color: #fb7185; box-shadow: 0 0 9px rgba(251, 113, 133, .8); }
+  .spacer { flex: 1; }
+  .hud button {
+    border: none; cursor: pointer; font-size: 15px; font-weight: 700; color: #04263b;
+    padding: 9px 18px; border-radius: 999px; transition: all .15s ease;
+  }
+  #hintBtn { background: linear-gradient(92deg, #fde68a, #fbbf24); }
+  #restartBtn { background: linear-gradient(92deg, #a5f3fc, #67e8f9); }
+  .hud button:hover { transform: translateY(-1px); filter: brightness(1.07); }
+  .hud button:disabled { opacity: .45; cursor: default; transform: none; }
+  .boards { margin-top: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .board {
+    position: relative; border-radius: 18px; overflow: hidden; cursor: crosshair;
+    border: 2px solid rgba(125, 211, 252, .35);
+    box-shadow: 0 18px 44px rgba(0, 0, 0, .5), inset 0 0 0 1px rgba(255, 255, 255, .06);
+    background: #07304a; user-select: none; -webkit-user-select: none;
+  }
+  .board svg { display: block; width: 100%; height: auto; }
+  .board .label {
+    position: absolute; top: 10px; left: 12px; z-index: 3; pointer-events: none;
+    background: rgba(2, 20, 31, .62); color: #e0f2fe; font-size: 13px; font-weight: 700;
+    letter-spacing: 1.6px; padding: 5px 12px; border-radius: 999px;
+    border: 1px solid rgba(186, 230, 253, .35);
+  }
+  .board.shake { animation: shake .38s ease; }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-7px); } 40% { transform: translateX(6px); }
+    60% { transform: translateX(-4px); } 80% { transform: translateX(3px); }
+  }
+  .toast {
+    position: fixed; left: 50%; bottom: 34px; transform: translateX(-50%) translateY(16px);
+    background: rgba(2, 20, 31, .88); border: 1px solid rgba(125, 211, 252, .5);
+    color: #e0f2fe; padding: 10px 22px; border-radius: 999px; font-size: 16px; font-weight: 600;
+    opacity: 0; pointer-events: none; transition: all .25s ease; z-index: 40;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .overlay {
+    position: fixed; inset: 0; z-index: 30; display: none;
+    align-items: center; justify-content: center;
+    background: rgba(2, 16, 26, .66); backdrop-filter: blur(4px);
+  }
+  .overlay.show { display: flex; }
+  .card {
+    background: linear-gradient(165deg, #0a3a56, #052639);
+    border: 1px solid rgba(125, 211, 252, .45); border-radius: 24px;
+    padding: 38px 52px; text-align: center; max-width: 520px; width: calc(100% - 40px);
+    box-shadow: 0 30px 80px rgba(0, 0, 0, .6);
+    animation: pop .35s cubic-bezier(.2, 1.6, .4, 1);
+  }
+  @keyframes pop { from { transform: scale(.82); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .card h2 { font-size: 34px; color: #fef9c3; margin-bottom: 8px; }
+  .card p { color: #c9ecf7; font-size: 16px; line-height: 1.65; }
+  .card .big { font-size: 46px; font-weight: 800; color: #5eead4; margin: 12px 0 2px; }
+  .card button {
+    margin-top: 22px; border: none; cursor: pointer; font-size: 17px; font-weight: 800;
+    color: #04263b; padding: 13px 34px; border-radius: 999px;
+    background: linear-gradient(92deg, #5eead4, #38bdf8);
+    box-shadow: 0 8px 24px rgba(56, 189, 248, .4); transition: all .15s ease;
+  }
+  .card button:hover { transform: translateY(-2px); filter: brightness(1.08); }
+  footer { margin-top: 16px; text-align: center; color: #7fb6cc; font-size: 14px; }
+  footer kbd {
+    background: rgba(125, 211, 252, .16); border: 1px solid rgba(125, 211, 252, .4);
+    border-bottom-width: 2px; border-radius: 6px; padding: 1px 7px; font-family: inherit; color: #e0f2fe;
+  }
+  .floaty { animation: floaty 5s ease-in-out infinite; }
+  @keyframes floaty { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+  .rise { animation: rise 7s linear infinite; }
+  @keyframes rise { from { transform: translateY(14px); opacity: .25; } 30% { opacity: .85; } to { transform: translateY(-46px); opacity: 0; } }
+  .sway { transform-origin: bottom center; animation: sway 4.6s ease-in-out infinite; }
+  @keyframes sway { 0%, 100% { transform: rotate(-2.4deg); } 50% { transform: rotate(2.4deg); } }
+  .glowPulse { animation: glowPulse 2.6s ease-in-out infinite; }
+  @keyframes glowPulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+  .markerRing { animation: markerIn .45s cubic-bezier(.2, 1.8, .4, 1); transform-origin: center; transform-box: fill-box; }
+  @keyframes markerIn { from { transform: scale(.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .hintRing { animation: hintPulse .8s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
+  @keyframes hintPulse { 0%, 100% { transform: scale(.82); opacity: .95; } 50% { transform: scale(1.18); opacity: .45; } }
+  body.shot .floaty, body.shot .rise, body.shot .sway, body.shot .glowPulse,
+  body.shot .markerRing, body.shot .hintRing { animation: none !important; }
+  @media (max-width: 860px) {
+    .boards { grid-template-columns: 1fr; }
+    h1 { font-size: 30px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Reef Riddle</h1>
+      <div class="tagline">Spot the difference beneath the waves — five hand-drawn undersea scenes.</div>
+    </div>
+    <nav class="levels" id="levelNav" aria-label="Levels"></nav>
+  </header>
+
+  <section class="hud" aria-live="polite">
+    <span class="scene" id="sceneName">Shallow Coral Reef</span>
+    <span class="stat remain">Remaining <b id="remainNum">5</b></span>
+    <span class="dots" id="dots"></span>
+    <span class="stat">Found <b id="foundNum">0 / 5</b></span>
+    <span class="stat">Score <b id="scoreNum">0</b></span>
+    <span class="stat">Time <b id="timeNum">0:00</b></span>
+    <span class="spacer"></span>
+    <button id="hintBtn" type="button">Hint −30</button>
+    <button id="restartBtn" type="button">Restart</button>
+  </section>
+
+  <main class="boards">
+    <div class="board" id="boardA"><span class="label">PICTURE A</span><div id="svgA"></div></div>
+    <div class="board" id="boardB"><span class="label">PICTURE B</span><div id="svgB"></div></div>
+  </main>
+
+  <footer>Click a difference in either picture &nbsp;·&nbsp; <kbd>H</kbd> hint &nbsp; <kbd>R</kbd> restart &nbsp; <kbd>1</kbd>–<kbd>5</kbd> level &nbsp;·&nbsp; correct +100, wrong −25</footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="overlay" id="overlay">
+  <div class="card">
+    <h2 id="cardTitle">Level complete!</h2>
+    <p id="cardText">Every difference found.</p>
+    <div class="big" id="cardScore">0</div>
+    <p id="cardDetail"></p>
+    <button id="nextBtn" type="button">Next level →</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* Reef Riddle — a spot-the-difference game.
+   Every scene is hand-drawn SVG generated by the helpers below.
+   The two pictures share one composition; each difference is a data
+   entry rendered in two variants, so the pair can never drift apart. */
+
+const W = 640, H = 480;
+
+/* ---------- tiny deterministic random, same on both pictures ---------- */
+function rng(seed) {
+  let s = seed >>> 0;
+  return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+}
+const r2 = n => Math.round(n * 100) / 100;
+
+/* ---------- drawing helpers (all original, plain SVG shapes) ---------- */
+function fish(x, y, s, c, flip = 1, cls = "") {
+  return `<g class="${cls}" transform="translate(${x} ${y}) scale(${r2(s * flip)} ${s})">
+    <path d="M-24 0 Q-8 -15 14 -9 Q30 0 14 9 Q-8 15 -24 0Z" fill="${c}"/>
+    <path d="M-22 0 L-38 -13 L-35 0 L-38 13Z" fill="${c}" opacity=".78"/>
+    <path d="M-2 -10 Q6 0 -2 10" stroke="rgba(255,255,255,.6)" stroke-width="4" fill="none"/>
+    <circle cx="12" cy="-2.5" r="2.8" fill="#05202e"/>
+    <path d="M22 3 Q26 0 22 -3" stroke="rgba(5,32,46,.55)" stroke-width="2" fill="none"/></g>`;
+}
+function bubble(x, y, r, delay = 0) {
+  return `<g class="rise" style="animation-delay:${delay}s">
+    <circle cx="${x}" cy="${y}" r="${r}" fill="rgba(190,235,255,.14)" stroke="rgba(220,245,255,.75)" stroke-width="1.6"/>
+    <circle cx="${r2(x - r * .35)}" cy="${r2(y - r * .35)}" r="${r2(r * .28)}" fill="rgba(255,255,255,.85)"/></g>`;
+}
+function bubbles(seed, n, x0, x1, y0, y1) {
+  const rnd = rng(seed); let out = "";
+  for (let i = 0; i < n; i++)
+    out += bubble(r2(x0 + rnd() * (x1 - x0)), r2(y0 + rnd() * (y1 - y0)), r2(3 + rnd() * 7), r2(rnd() * 6));
+  return out;
+}
+function plankton(seed, n, color) {
+  const rnd = rng(seed); let out = "";
+  for (let i = 0; i < n; i++)
+    out += `<circle cx="${r2(rnd() * W)}" cy="${r2(rnd() * H)}" r="${r2(.8 + rnd() * 1.9)}" fill="${color}" opacity="${r2(.25 + rnd() * .6)}"/>`;
+  return out;
+}
+function weed(x, y, h, c, lean = 14) {
+  return `<g class="sway"><path d="M${x} ${y} C ${x - lean} ${y - h * .35}, ${x + lean} ${y - h * .65}, ${x - lean * .4} ${y - h}"
+    stroke="${c}" stroke-width="9" fill="none" stroke-linecap="round"/>
+    <path d="M${x + 13} ${y} C ${x + 13 + lean} ${y - h * .3}, ${x + 13 - lean} ${y - h * .6}, ${x + 13 + lean * .5} ${y - h * .78}"
+    stroke="${c}" stroke-width="7" fill="none" stroke-linecap="round" opacity=".75"/></g>`;
+}
+function branchCoral(x, y, s, c) {
+  const limb = (x1, y1, x2, y2, w) =>
+    `<path d="M${x1} ${y1} Q ${r2((x1 + x2) / 2 + 4)} ${r2((y1 + y2) / 2)} ${x2} ${y2}" stroke="${c}" stroke-width="${w}" fill="none" stroke-linecap="round"/>
+     <circle cx="${x2}" cy="${y2}" r="${r2(w * .62)}" fill="${c}"/>`;
+  return `<g transform="translate(${x} ${y}) scale(${s})">
+    ${limb(0, 0, -4, -52, 13)}${limb(-2, -30, -30, -62, 10)}${limb(-3, -38, 24, -70, 10)}
+    ${limb(-30, -62, -44, -84, 7)}${limb(24, -70, 40, -88, 7)}${limb(-4, -52, -10, -86, 8)}</g>`;
+}
+function fanCoral(x, y, s, c) {
+  let ribs = "";
+  for (let i = -4; i <= 4; i++)
+    ribs += `<path d="M0 0 Q ${i * 7} -34 ${i * 13} -64" stroke="${c}" stroke-width="2.4" fill="none" opacity=".85"/>`;
+  return `<g transform="translate(${x} ${y}) scale(${s})">
+    <path d="M-54 -58 Q0 -86 54 -58 Q40 -8 0 0 Q-40 -8 -54 -58Z" fill="${c}" opacity=".34"/>${ribs}
+    <path d="M-54 -58 Q0 -86 54 -58" stroke="${c}" stroke-width="3.4" fill="none"/></g>`;
+}
+function tubeCoral(x, y, s, c, c2) {
+  const tube = (dx, h, w) =>
+    `<path d="M${dx - w} 0 L${dx - w * .8} ${-h} Q${dx} ${-h - 7} ${dx + w * .8} ${-h} L${dx + w} 0Z" fill="${c}"/>
+     <ellipse cx="${dx}" cy="${-h}" rx="${r2(w * .8)}" ry="4.6" fill="${c2}"/>`;
+  return `<g transform="translate(${x} ${y}) scale(${s})">${tube(-22, 44, 11)}${tube(0, 66, 13)}${tube(23, 38, 10)}</g>`;
+}
+function anemone(x, y, s, c) {
+  let arms = "";
+  for (let i = 0; i < 11; i++) {
+    const a = (-80 + i * 16) * Math.PI / 180, len = 30 + (i % 3) * 7;
+    arms += `<path d="M0 0 Q ${r2(Math.sin(a) * len * .6)} ${r2(-Math.cos(a) * len * .7)} ${r2(Math.sin(a) * len)} ${r2(-Math.cos(a) * len)}"
+      stroke="${c}" stroke-width="5.5" fill="none" stroke-linecap="round"/>
+      <circle cx="${r2(Math.sin(a) * len)}" cy="${r2(-Math.cos(a) * len)}" r="4.4" fill="${c}"/>`;
+  }
+  return `<g transform="translate(${x} ${y}) scale(${s})">
+    <path d="M-26 4 Q0 -12 26 4 L20 14 L-20 14Z" fill="${c}" opacity=".55"/>${arms}</g>`;
+}
+function starfish(x, y, s, c, rot = 0) {
+  let pts = "";
+  for (let i = 0; i < 10; i++) {
+    const a = (i * 36 - 90 + rot) * Math.PI / 180, rad = i % 2 ? 13 : 30;
+    pts += `${r2(Math.cos(a) * rad)},${r2(Math.sin(a) * rad)} `;
+  }
+  return `<g transform="translate(${x} ${y}) scale(${s})">
+    <polygon points="${pts}" fill="${c}" stroke="rgba(0,0,0,.18)" stroke-width="2" stroke-linejoin="round"/>
+    <circle r="4.6" fill="rgba(255,255,255,.55)"/>
+    <circle cx="-11" cy="-6" r="2.6" fill="rgba(255,255,255,.5)"/><circle cx="12" cy="7" r="2.6" fill="rgba(255,255,255,.5)"/>
+    <circle cx="3" cy="-15" r="2.6" fill="rgba(255,255,255,.5)"/></g>`;
+}
+function shell(x, y, s, c) {
+  return `<g transform="translate(${x} ${y}) scale(${s})">
+    <path d="M-30 10 Q-34 -22 0 -30 Q34 -22 30 10 Q14 20 0 20 Q-14 20 -30 10Z" fill="${c}"/>
+    <path d="M0 18 L-24 -12 M0 18 L-11 -24 M0 18 L0 -28 M0 18 L11 -24 M0 18 L24 -12"
+      stroke="rgba(120,60,20,.35)" stroke-width="3" fill="none"/>
+    <path d="M-30 10 Q0 24 30 10" stroke="rgba(120,60,20,.45)" stroke-width="3.4" fill="none"/></g>`;
+}
+function rock(x, y, s, c) {
+  return `<path transform="translate(${x} ${y}) scale(${s})"
+    d="M-52 16 Q-58 -14 -26 -26 Q2 -40 30 -24 Q56 -10 50 16 Q20 26 -52 16Z" fill="${c}"/>
+    <path transform="translate(${x} ${y}) scale(${s})" d="M-26 -26 Q2 -40 30 -24 Q8 -16 -14 -14Z" fill="rgba(255,255,255,.14)"/>`;
+}
+function jelly(x, y, s, c, c2, tentacles = 5, spots = true) {
+  let legs = "";
+  for (let i = 0; i < tentacles; i++) {
+    const dx = tentacles === 1 ? 0 : -30 + (60 / (tentacles - 1)) * i;
+    legs += `<path d="M${r2(dx)} 8 C ${r2(dx - 9)} 34, ${r2(dx + 9)} 52, ${r2(dx - 4)} 84"
+      stroke="${c2}" stroke-width="5" fill="none" stroke-linecap="round" opacity=".8"/>`;
+  }
+  const dots = spots
+    ? `<circle cx="-16" cy="-20" r="5" fill="rgba(255,255,255,.5)"/><circle cx="13" cy="-27" r="4" fill="rgba(255,255,255,.45)"/>
+       <circle cx="24" cy="-9" r="3.4" fill="rgba(255,255,255,.4)"/>` : "";
+  return `<g class="floaty" transform="translate(${x} ${y}) scale(${s})">${legs}
+    <path d="M-42 10 Q-44 -38 0 -44 Q44 -38 42 10 Q28 0 14 10 Q0 0 -14 10 Q-28 0 -42 10Z" fill="${c}" opacity=".88"/>
+    <path d="M-30 -6 Q0 -34 30 -6" stroke="rgba(255,255,255,.55)" stroke-width="4" fill="none"/>${dots}</g>`;
+}
+function turtle(x, y, s) {
+  return `<g class="floaty" transform="translate(${x} ${y}) scale(${s})">
+    <ellipse cx="-38" cy="16" rx="17" ry="8" fill="#2f9e7e" transform="rotate(32 -38 16)"/>
+    <ellipse cx="34" cy="18" rx="17" ry="8" fill="#2f9e7e" transform="rotate(-28 34 18)"/>
+    <ellipse rx="52" ry="34" fill="#37b58c"/>
+    <ellipse rx="40" ry="25" fill="#2a9471"/>
+    <path d="M-40 0 H40 M-18 -22 V22 M18 -22 V22 M-34 -14 Q0 -4 34 -14 M-34 14 Q0 4 34 14"
+      stroke="rgba(6,60,44,.5)" stroke-width="3" fill="none"/>
+    <circle cx="60" cy="-6" r="13" fill="#3cb894"/>
+    <circle cx="64" cy="-9" r="2.8" fill="#05202e"/>
+    <path d="M66 1 Q71 3 75 0" stroke="#05202e" stroke-width="2" fill="none"/></g>`;
+}
+function crab(x, y, s, c) {
+  return `<g transform="translate(${x} ${y}) scale(${s})">
+    <path d="M-24 8 L-44 20 M-26 0 L-48 2 M24 8 L44 20 M26 0 L48 2" stroke="${c}" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="-42" cy="-18" r="14" fill="${c}"/><circle cx="42" cy="-18" r="14" fill="${c}"/>
+    <path d="M-42 -30 L-30 -14 M42 -30 L30 -14" stroke="rgba(0,0,0,.25)" stroke-width="4"/>
+    <ellipse rx="30" ry="20" fill="${c}"/>
+    <path d="M-9 -16 V-28 M9 -16 V-28" stroke="${c}" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="-9" cy="-30" r="5" fill="#fff"/><circle cx="9" cy="-30" r="5" fill="#fff"/>
+    <circle cx="-9" cy="-30" r="2.4" fill="#05202e"/><circle cx="9" cy="-30" r="2.4" fill="#05202e"/></g>`;
+}
+function rays(uid, color, opacity) {
+  let out = "";
+  const beams = [[70, 150], [215, 330], [380, 505], [520, 640]];
+  for (const [top, bottom] of beams)
+    out += `<polygon points="${top},0 ${top + 62},0 ${bottom},480 ${bottom - 105},480" fill="url(#ray${uid})"/>`;
+  return `<defs><linearGradient id="ray${uid}" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="${color}" stop-opacity="${opacity}"/>
+    <stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>${out}`;
+}
+function sand(color, color2) {
+  return `<path d="M0 408 Q140 382 300 402 Q470 424 640 396 L640 480 L0 480Z" fill="${color}"/>
+    <path d="M0 436 Q180 414 360 434 Q520 450 640 432 L640 480 L0 480Z" fill="${color2}" opacity=".65"/>
+    <ellipse cx="120" cy="446" rx="66" ry="9" fill="rgba(255,255,255,.16)"/>
+    <ellipse cx="470" cy="452" rx="88" ry="10" fill="rgba(255,255,255,.12)"/>`;
+}
+function glowDot(x, y, r, c) {
+  return `<g class="glowPulse"><circle cx="${x}" cy="${y}" r="${r * 2.6}" fill="${c}" opacity=".16"/>
+    <circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/></g>`;
+}
+function mushroom(x, y, s, c, spots = 3) {
+  let dots = "";
+  const pos = [[-16, -34], [8, -44], [22, -28], [-2, -26], [16, -38]];
+  for (let i = 0; i < spots; i++)
+    dots += `<circle cx="${pos[i][0]}" cy="${pos[i][1]}" r="4.6" fill="rgba(255,255,255,.8)"/>`;
+  return `<g transform="translate(${x} ${y}) scale(${s})">
+    <path d="M-9 0 Q-7 -26 0 -30 Q7 -26 9 0Z" fill="#d9f6ef"/>
+    <path d="M-42 -24 Q-38 -56 0 -58 Q38 -56 42 -24 Q20 -14 0 -16 Q-20 -14 -42 -24Z" fill="${c}"/>
+    ${dots}</g>`;
+}
+function crystal(x, y, s, c) {
+  return `<g transform="translate(${x} ${y}) scale(${s})">
+    <polygon points="0,-64 15,-18 8,0 -9,0 -16,-20" fill="${c}"/>
+    <polygon points="0,-64 15,-18 2,-14" fill="rgba(255,255,255,.5)"/>
+    <polygon points="-30,-34 -16,-12 -20,0 -34,0" fill="${c}" opacity=".72"/>
+    <polygon points="30,-40 38,-12 26,0 14,-4" fill="${c}" opacity=".82"/></g>`;
+}
+function angler(x, y, s, lureShape) {
+  const lure = lureShape === "star"
+    ? starfish(58, -58, .52, "#fde68a", 12)
+    : `<g class="glowPulse"><circle cx="58" cy="-58" r="17" fill="#fde68a" opacity=".25"/>
+       <circle cx="58" cy="-58" r="8.5" fill="#fef3c7"/></g>`;
+  return `<g class="floaty" transform="translate(${x} ${y}) scale(${s})">
+    <path d="M18 -34 Q52 -66 58 -56" stroke="#7dd3fc" stroke-width="4" fill="none"/>
+    ${lure}
+    <path d="M-58 0 Q-34 -44 22 -40 Q66 -30 70 2 Q62 38 14 44 Q-38 42 -58 0Z" fill="#1e3a5f"/>
+    <path d="M-56 0 L-88 -26 L-82 2 L-88 28Z" fill="#17304f"/>
+    <path d="M30 22 Q52 12 68 2 Q58 26 34 34Z" fill="#0b1e33"/>
+    <path d="M38 24 L44 12 L50 25 L56 13 L61 22" stroke="#e0f2fe" stroke-width="3.4" fill="none" stroke-linejoin="round"/>
+    <circle cx="34" cy="-14" r="7" fill="#bae6fd"/><circle cx="36" cy="-14" r="3.2" fill="#04121f"/>
+    <path d="M-16 30 Q-4 48 -22 54 Q-34 38 -16 30Z" fill="#2b4c74"/>
+    ${glowDot(-24, -18, 3.4, "#67e8f9")}${glowDot(-40, 6, 2.8, "#67e8f9")}${glowDot(-8, 8, 2.6, "#a5f3fc")}</g>`;
+}
+function ribBone(x, y, s, flip = 1) {
+  return `<path transform="translate(${x} ${y}) scale(${r2(s * flip)} ${s})"
+    d="M0 0 Q6 -86 62 -118" stroke="#e8e0c8" stroke-width="13" fill="none" stroke-linecap="round"/>
+    <path transform="translate(${x} ${y}) scale(${r2(s * flip)} ${s})"
+    d="M0 0 Q6 -86 62 -118" stroke="rgba(120,100,60,.35)" stroke-width="4" fill="none" stroke-linecap="round"/>`;
+}
+function tubeWorms(x, y, s, n) {
+  let out = "";
+  for (let i = 0; i < n; i++) {
+    const dx = (i - (n - 1) / 2) * 17, h = 44 + (i % 3) * 13;
+    out += `<path d="M${r2(dx - 5)} 0 L${r2(dx - 3)} ${-h} L${r2(dx + 3)} ${-h} L${r2(dx + 5)} 0Z" fill="#e7ddc4"/>
+      <circle cx="${r2(dx)}" cy="${-h - 5}" r="8" fill="#e11d48"/>
+      <circle cx="${r2(dx)}" cy="${-h - 5}" r="3.6" fill="#fb7185"/>`;
+  }
+  return `<g transform="translate(${x} ${y}) scale(${s})">${out}</g>`;
+}
+function vent(x, y, s, plume) {
+  let smoke = "";
+  const puffs = plume === "tall" ? 6 : 3;
+  for (let i = 0; i < puffs; i++)
+    smoke += `<circle cx="${r2((i % 2 ? 9 : -7) * (i / 2))}" cy="${-58 - i * 26}" r="${15 + i * 4.5}"
+      fill="rgba(30,34,40,${r2(.62 - i * .07)})"/>`;
+  return `<g transform="translate(${x} ${y}) scale(${s})">${smoke}
+    <path d="M-30 0 L-15 -58 Q0 -68 15 -58 L30 0Z" fill="#3f3a33"/>
+    <path d="M-15 -58 Q0 -68 15 -58 L10 -34 Q0 -40 -10 -34Z" fill="#575046"/>
+    <ellipse cx="0" cy="-59" rx="14" ry="5.5" fill="#171512"/></g>`;
+}
+
+/* ---------- the five scenes: shared composition per level ---------- */
+function sceneBase(level, uid) {
+  if (level === 0) return `
+    <defs><linearGradient id="bg${uid}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2fb9d8"/><stop offset=".55" stop-color="#1288b5"/>
+      <stop offset="1" stop-color="#0a5d86"/></linearGradient></defs>
+    <rect width="640" height="480" fill="url(#bg${uid})"/>
+    ${rays(uid, "#d9fbff", .34)}
+    <path d="M0 66 Q90 40 190 60 Q300 82 410 56 Q530 34 640 58 L640 0 L0 0Z" fill="rgba(224,251,255,.35)"/>
+    ${plankton(11, 46, "#e0fbff")}
+    ${fish(120, 118, .82, "#fbbf24")}${fish(178, 146, .62, "#fb923c")}
+    ${fish(84, 168, .55, "#fde68a")}${fish(520, 210, .7, "#38bdf8", -1)}
+    ${fish(462, 248, .52, "#7dd3fc", -1)}
+    ${turtle(318, 168, .92)}
+    ${sand("#f2d492", "#e3ba72")}
+    ${rock(88, 428, 1.05, "#7c8a94")}${rock(560, 434, .9, "#71828d")}
+    ${branchCoral(112, 446, 1.02, "#fb7185")}${fanCoral(206, 452, .92, "#c084fc")}
+    ${tubeCoral(452, 452, .95, "#f59e0b", "#92400e")}
+    ${anemone(330, 448, .9, "#34d399")}
+    ${weed(36, 452, 128, "#16a34a")}${weed(604, 452, 104, "#15803d", -12)}
+    ${starfish(262, 450, .72, "#fb923c", 18)}
+    ${bubbles(21, 15, 30, 610, 60, 380)}`;
+  if (level === 1) return `
+    <defs><linearGradient id="bg${uid}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#177e9e"/><stop offset=".6" stop-color="#0c5a78"/>
+      <stop offset="1" stop-color="#073d55"/></linearGradient></defs>
+    <rect width="640" height="480" fill="url(#bg${uid})"/>
+    ${rays(uid, "#c9f4ff", .22)}
+    ${plankton(31, 52, "#cffafe")}
+    <path d="M0 430 Q170 402 340 424 Q510 444 640 420 L640 480 L0 480Z" fill="#c9b183"/>
+    <path d="M0 452 Q220 432 430 450 Q560 460 640 448 L640 480 L0 480Z" fill="#b09668" opacity=".7"/>
+    <g transform="translate(320 356) rotate(-7)">
+      <ellipse cx="0" cy="86" rx="238" ry="20" fill="rgba(0,0,0,.28)"/>
+      <path d="M-238 -6 L238 -6 L196 66 Q120 96 0 96 Q-140 96 -196 60Z" fill="#6d4c33"/>
+      <path d="M-238 -6 L238 -6 L228 18 L-228 18Z" fill="#7d5a3c"/>
+      <path d="M-214 40 H214 M-196 64 Q0 92 196 62" stroke="rgba(40,22,10,.55)" stroke-width="5" fill="none"/>
+      <path d="M-150 -6 V-128 M118 -6 V-96" stroke="#54381f" stroke-width="11" stroke-linecap="round"/>
+      <path d="M-150 -128 L-66 -34 L-150 -30Z" fill="rgba(241,232,208,.88)"/>
+      <path d="M-150 -118 L-196 -44 L-150 -40Z" fill="rgba(226,213,184,.75)"/>
+      <path d="M118 -96 L176 -30 L118 -26Z" fill="rgba(241,232,208,.8)"/>
+      <path d="M-238 -6 L-286 -52 M238 -6 L282 -44" stroke="#54381f" stroke-width="9" stroke-linecap="round"/>
+      <circle cx="-176" cy="34" r="15" fill="#2b1c10"/><circle cx="-176" cy="34" r="15" fill="none" stroke="#c9a45c" stroke-width="5"/>
+      <circle cx="176" cy="34" r="15" fill="#2b1c10"/><circle cx="176" cy="34" r="15" fill="none" stroke="#c9a45c" stroke-width="5"/>
+      <path d="M-60 62 Q-30 30 6 58 Q-24 76 -60 62Z" fill="rgba(0,0,0,.4)"/>
+      ${weed(-212, 66, 74, "#15803d")}${weed(206, 62, 62, "#16a34a", -11)}
+    </g>
+    ${fish(96, 120, .72, "#facc15")}${fish(548, 132, .66, "#fb923c", -1)}
+    ${fish(492, 176, .5, "#fde68a", -1)}${fish(150, 196, .52, "#7dd3fc")}
+    ${rock(70, 448, .8, "#66727c")}${rock(584, 450, .72, "#5d6a73")}
+    ${branchCoral(596, 456, .72, "#f472b6")}
+    ${bubbles(41, 13, 40, 600, 70, 360)}`;
+  if (level === 2) return `
+    <defs><linearGradient id="bg${uid}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#312e81"/><stop offset=".55" stop-color="#1e3a8a"/>
+      <stop offset="1" stop-color="#0b2447"/></linearGradient>
+      <radialGradient id="moon${uid}"><stop offset="0" stop-color="#e0e7ff" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#e0e7ff" stop-opacity="0"/></radialGradient></defs>
+    <rect width="640" height="480" fill="url(#bg${uid})"/>
+    <circle cx="540" cy="64" r="118" fill="url(#moon${uid})"/>
+    <circle cx="540" cy="64" r="34" fill="#eef2ff" opacity=".92"/>
+    ${rays(uid, "#c7d2fe", .13)}
+    ${plankton(51, 90, "#c7d2fe")}
+    ${jelly(128, 150, .92, "#f9a8d4", "#f472b6", 5)}
+    ${jelly(330, 108, .68, "#a5b4fc", "#818cf8", 5)}
+    ${jelly(512, 238, .8, "#67e8f9", "#22d3ee", 5)}
+    ${jelly(212, 316, .58, "#fda4af", "#fb7185", 4)}
+    ${jelly(430, 356, .5, "#c4b5fd", "#a78bfa", 4)}
+    ${fish(84, 330, .5, "#93c5fd")}${fish(574, 392, .55, "#a5b4fc", -1)}
+    <path d="M0 448 Q200 424 400 444 Q540 456 640 440 L640 480 L0 480Z" fill="#132c52"/>
+    ${weed(48, 468, 96, "#1d6f5f")}${weed(596, 468, 84, "#17604f", -12)}
+    ${fanCoral(150, 466, .66, "#7c6bd9")}${fanCoral(500, 468, .6, "#5b8dd9")}
+    ${bubbles(61, 12, 40, 600, 80, 400)}`;
+  if (level === 3) return `
+    <defs><linearGradient id="bg${uid}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#06182e"/><stop offset=".6" stop-color="#04101f"/>
+      <stop offset="1" stop-color="#020a14"/></linearGradient>
+      <radialGradient id="pool${uid}"><stop offset="0" stop-color="#164e63" stop-opacity=".8"/>
+      <stop offset="1" stop-color="#164e63" stop-opacity="0"/></radialGradient></defs>
+    <rect width="640" height="480" fill="url(#bg${uid})"/>
+    <ellipse cx="150" cy="392" rx="190" ry="110" fill="url(#pool${uid})"/>
+    <ellipse cx="500" cy="400" rx="180" ry="104" fill="url(#pool${uid})"/>
+    ${plankton(71, 110, "#7dd3fc")}
+    ${angler(196, 176, 1.02, "orb")}
+    ${fish(520, 118, .56, "#155e75", -1)}${fish(462, 158, .42, "#164e63", -1)}
+    <path d="M0 428 Q160 404 330 424 Q500 444 640 420 L640 480 L0 480Z" fill="#0a2233"/>
+    <path d="M0 454 Q240 436 460 452 Q570 460 640 450 L640 480 L0 480Z" fill="#061826"/>
+    ${rock(96, 446, 1.0, "#122f42")}${rock(548, 448, .92, "#0f2a3c")}
+    ${mushroom(132, 452, .96, "#0d9488", 3)}
+    ${mushroom(508, 454, .88, "#7c3aed", 3)}
+    ${crystal(300, 458, .8, "#22d3ee")}
+    ${anemone(404, 452, .78, "#155e75")}
+    ${glowDot(84, 300, 3.4, "#67e8f9")}${glowDot(586, 286, 3, "#a78bfa")}
+    ${glowDot(356, 250, 2.6, "#5eead4")}
+    ${bubbles(81, 8, 60, 580, 120, 380)}`;
+  return `
+    <defs><linearGradient id="bg${uid}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0d3b4c"/><stop offset=".6" stop-color="#082a38"/>
+      <stop offset="1" stop-color="#051c26"/></linearGradient>
+      <radialGradient id="ventGlow${uid}"><stop offset="0" stop-color="#b45309" stop-opacity=".4"/>
+      <stop offset="1" stop-color="#b45309" stop-opacity="0"/></radialGradient></defs>
+    <rect width="640" height="480" fill="url(#bg${uid})"/>
+    <ellipse cx="566" cy="330" rx="150" ry="170" fill="url(#ventGlow${uid})"/>
+    ${plankton(91, 84, "#a5f3fc")}
+    ${fish(104, 116, .6, "#5eead4")}${fish(516, 96, .52, "#7dd3fc", -1)}
+    <path d="M0 420 Q180 396 360 418 Q520 436 640 414 L640 480 L0 480Z" fill="#4a4234"/>
+    <path d="M0 450 Q220 432 440 448 Q560 458 640 446 L640 480 L0 480Z" fill="#3a342a"/>
+    <g>
+      <path d="M96 430 Q300 402 520 428" stroke="#d8cdb0" stroke-width="17" fill="none" stroke-linecap="round"/>
+      ${ribBone(196, 428, .94)}${ribBone(262, 424, 1.06)}${ribBone(330, 424, 1.0)}${ribBone(396, 428, .86)}
+      <g transform="translate(112 404)">
+        <path d="M-58 26 Q-66 -22 -18 -34 Q44 -44 74 -8 Q60 24 6 30 Q-38 34 -58 26Z" fill="#e8e0c8"/>
+        <circle cx="-24" cy="-8" r="13" fill="#33413f"/>
+        <path d="M28 24 L34 6 L42 24 L50 6 L58 22" stroke="#cbbd97" stroke-width="5" fill="none"/>
+        <path d="M-58 26 Q-86 40 -104 30 Q-84 14 -58 12Z" fill="#d8cdb0"/>
+      </g>
+      <path d="M520 428 L574 402 L566 430 L588 420 L560 444Z" fill="#d8cdb0"/>
+    </g>
+    ${vent(578, 452, .92, "tall")}
+    ${tubeWorms(486, 458, .92, 5)}
+    ${rock(52, 452, .72, "#3d4a4c")}
+    ${glowDot(240, 300, 2.8, "#fbbf24")}${glowDot(430, 268, 2.6, "#67e8f9")}
+    ${bubbles(101, 9, 50, 590, 90, 370)}`;
+}
+
+/* ---------- differences: one entry, two variants (side 0 = A, 1 = B) ---------- */
+const LEVELS = [
+  { name: "Shallow Coral Reef", diffs: [
+    { x: 500, y: 100, r: 36, k: "fish", c: "#fb7185" },
+    { x: 382, y: 146, r: 30, k: "hat" },
+    { x: 238, y: 88, r: 32, k: "bubbles3" },
+    { x: 398, y: 446, r: 34, k: "starShell" },
+    { x: 548, y: 438, r: 34, k: "coral" },
+  ]},
+  { name: "Shipwreck Bay", diffs: [
+    { x: 176, y: 220, r: 32, k: "flag" },
+    { x: 84, y: 264, r: 34, k: "fish", c: "#f472b6" },
+    { x: 452, y: 292, r: 36, k: "anchor" },
+    { x: 320, y: 392, r: 30, k: "porthole" },
+    { x: 92, y: 424, r: 36, k: "barrels" },
+    { x: 520, y: 438, r: 36, k: "coins" },
+  ]},
+  { name: "Jellyfish Drift", diffs: [
+    { x: 66, y: 74, r: 34, k: "jellySmall" },
+    { x: 452, y: 122, r: 32, k: "constellation" },
+    { x: 540, y: 64, r: 36, k: "moon" },
+    { x: 250, y: 220, r: 34, k: "ring" },
+    { x: 512, y: 220, r: 32, k: "spots" },
+    { x: 360, y: 302, r: 34, k: "fish", c: "#f9a8d4" },
+    { x: 300, y: 450, r: 32, k: "starShell" },
+  ]},
+  { name: "The Glowing Deep", diffs: [
+    { x: 96, y: 84, r: 34, k: "glowFish" },
+    { x: 255, y: 117, r: 30, k: "lureStar" },
+    { x: 560, y: 182, r: 32, k: "glowCluster" },
+    { x: 380, y: 212, r: 32, k: "dotRing" },
+    { x: 452, y: 302, r: 34, k: "jellyGlow" },
+    { x: 508, y: 414, r: 32, k: "spots" },
+    { x: 214, y: 450, r: 32, k: "floorStar" },
+    { x: 356, y: 438, r: 30, k: "shard" },
+  ]},
+  { name: "Whale Fall & Vents", diffs: [
+    { x: 330, y: 120, r: 34, k: "fish", c: "#fb923c" },
+    { x: 452, y: 150, r: 32, k: "bubbles3" },
+    { x: 300, y: 330, r: 32, k: "shrimp" },
+    { x: 448, y: 318, r: 30, k: "anemoneTop" },
+    { x: 88, y: 396, r: 28, k: "pearl" },
+    { x: 24, y: 438, r: 30, k: "weedTall" },
+    { x: 168, y: 442, r: 34, k: "crab" },
+    { x: 262, y: 444, r: 32, k: "bones" },
+    { x: 372, y: 458, r: 30, k: "worms" },
+    { x: 462, y: 428, r: 36, k: "rib" },
+  ]},
+];
+
+function barrel(x, y, s) {
+  return `<g transform="translate(${x} ${y}) scale(${s})">
+    <path d="M-19 -26 Q-25 0 -19 26 L19 26 Q25 0 19 -26Z" fill="#8a623d"/>
+    <path d="M-22 -13 H22 M-23 12 H23" stroke="#4a3220" stroke-width="5"/>
+    <ellipse cx="0" cy="-26" rx="19" ry="6" fill="#a97c4f"/></g>`;
+}
+function drawDiff(d, side) {
+  const { x, y } = d, A = side === 0;
+  switch (d.k) {
+    case "fish": return A ? fish(x, y, .92, d.c, -1, "floaty") : "";
+    case "hat": return A ? `<g transform="translate(${x} ${y}) rotate(-14)">
+      <ellipse rx="27" ry="8" fill="#e11d48"/><path d="M-17 0 Q-15 -24 0 -25 Q15 -24 17 0Z" fill="#fb7185"/>
+      <circle cx="0" cy="-27" r="6.5" fill="#fde68a"/></g>` : "";
+    case "bubbles3": return A
+      ? bubble(x - 18, y + 12, 11, 0) + bubble(x + 8, y - 8, 14, 1.4) + bubble(x + 24, y + 16, 8, 2.6)
+      : bubble(x + 4, y + 8, 12, .8);
+    case "starShell": return A ? starfish(x, y, .95, "#f472b6", 10) : shell(x, y, .95, "#fcd9a8");
+    case "coral": return A ? branchCoral(x, y + 16, .68, "#a78bfa") : "";
+    case "flag": return A ? `<g><path d="M${x - 8} ${y - 26} L${x + 34} ${y - 12} L${x - 8} ${y + 4}Z" fill="#e11d48"/>
+      <circle cx="${x + 6}" cy="${y - 13}" r="5" fill="#fff"/></g>` : "";
+    case "anchor": return A ? `<g transform="translate(${x} ${y})">
+      <path d="M0 -52 V34 M-24 -34 H24" stroke="#374151" stroke-width="8" stroke-linecap="round"/>
+      <circle cx="0" cy="-60" r="10" fill="none" stroke="#374151" stroke-width="6"/>
+      <path d="M-38 8 Q-34 44 0 46 Q34 44 38 8 M-38 8 L-50 -8 M-38 8 L-20 2 M38 8 L50 -8 M38 8 L20 2"
+        stroke="#374151" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>` : "";
+    case "porthole": return `<g><circle cx="${x}" cy="${y}" r="19" fill="${A ? "#fde68a" : "#241708"}"/>
+      <circle cx="${x}" cy="${y}" r="19" fill="none" stroke="#c9a45c" stroke-width="6"/>
+      ${A ? `<circle cx="${x - 6}" cy="${y - 6}" r="5" fill="#fff7d6"/>` : ""}</g>`;
+    case "barrels": return A ? barrel(x - 18, y, .92) + barrel(x + 20, y + 4, .92) + barrel(x + 1, y - 40, .85)
+                             : barrel(x, y + 2, .95);
+    case "coins": {
+      const coin = (cx, cy) => `<circle cx="${cx}" cy="${cy}" r="10" fill="#fbbf24" stroke="#b45309" stroke-width="2.4"/>
+        <circle cx="${cx}" cy="${cy}" r="4.6" fill="#fde68a"/>`;
+      return A ? coin(x - 24, y + 12) + coin(x, y + 14) + coin(x + 24, y + 12) + coin(x - 12, y - 4) + coin(x + 12, y - 4) + coin(x, y - 20)
+               : coin(x - 10, y + 12) + coin(x + 14, y + 14);
+    }
+    case "jellySmall": return A ? jelly(x, y, .46, "#fda4af", "#fb7185", 4) : "";
+    case "constellation": return A
+      ? glowDot(x - 22, y + 10, 4, "#fef9c3") + glowDot(x + 2, y - 14, 5, "#fef9c3") + glowDot(x + 24, y + 12, 4, "#fef9c3")
+        + `<path d="M${x - 22} ${y + 10} L${x + 2} ${y - 14} L${x + 24} ${y + 12}" stroke="rgba(254,249,195,.55)" stroke-width="2" stroke-dasharray="4 4"/>`
+      : glowDot(x, y, 4.6, "#fef9c3");
+    case "moon": return A ? `<circle cx="${x - 13}" cy="${y - 8}" r="8" fill="rgba(148,163,184,.55)"/>
+      <circle cx="${x + 12}" cy="${y + 10}" r="6" fill="rgba(148,163,184,.5)"/>
+      <circle cx="${x + 16}" cy="${y - 14}" r="4.6" fill="rgba(148,163,184,.45)"/>` : "";
+    case "ring": {
+      if (!A) return bubble(x, y, 12, .5);
+      let out = "";
+      for (let i = 0; i < 7; i++) {
+        const a = i / 7 * Math.PI * 2;
+        out += bubble(r2(x + Math.cos(a) * 26), r2(y + Math.sin(a) * 26), 8, r2(i * .7));
+      }
+      return out;
+    }
+    case "spots": return A ? `<circle cx="${x - 18}" cy="${y - 6}" r="6" fill="rgba(255,255,255,.85)"/>
+      <circle cx="${x + 8}" cy="${y - 16}" r="5" fill="rgba(255,255,255,.8)"/>
+      <circle cx="${x + 20}" cy="${y + 8}" r="4.4" fill="rgba(255,255,255,.75)"/>` : "";
+    case "glowFish": return A ? fish(x, y, .8, "#22d3ee", 1, "floaty") + glowDot(x + 34, y - 16, 3.4, "#a5f3fc") : "";
+    case "lureStar": return A ? "" : starfish(x, y, .62, "#fde68a", 14);
+    case "glowCluster": return A
+      ? glowDot(x - 20, y + 12, 6.4, "#a78bfa") + glowDot(x + 4, y - 14, 7.4, "#67e8f9") + glowDot(x + 24, y + 14, 5.8, "#5eead4")
+      : glowDot(x, y, 6.8, "#67e8f9");
+    case "dotRing": {
+      let out = "";
+      const n = A ? 6 : 2;
+      for (let i = 0; i < n; i++) {
+        const a = i / 6 * Math.PI * 2;
+        out += glowDot(r2(x + Math.cos(a) * 25), r2(y + Math.sin(a) * 25), 5.2, "#5eead4");
+      }
+      return out;
+    }
+    case "jellyGlow": return A ? jelly(x, y, .44, "#67e8f9", "#22d3ee", 4) : "";
+    case "floorStar": return A ? starfish(x, y, .9, "#2dd4bf", 8) : shell(x, y, .9, "#64748b");
+    case "shard": return A ? crystal(x, y + 18, .62, "#a78bfa") : "";
+    case "shrimp": {
+      const shrimp = (cx, cy, s) => `<g transform="translate(${cx} ${cy}) scale(${s})">
+        <path d="M-16 6 Q-4 -14 16 -8 Q8 2 16 8 Q0 14 -16 6Z" fill="#fda4af"/>
+        <path d="M14 -8 Q26 -18 32 -16 M14 -6 Q28 -10 33 -5" stroke="#fda4af" stroke-width="2.6" fill="none"/>
+        <circle cx="8" cy="-4" r="2.2" fill="#3f0d1c"/></g>`;
+      return A ? shrimp(x - 14, y + 8, 1.2) + shrimp(x + 16, y - 12, .95) + glowDot(x + 2, y + 20, 3, "#fbbf24")
+               : shrimp(x, y, 1.1);
+    }
+    case "anemoneTop": return A ? anemone(x, y + 14, .72, "#fb7185") : "";
+    case "pearl": return A ? glowDot(x, y, 9, "#fef3c7") : "";
+    case "weedTall": return A ? weed(x + 8, y + 22, 118, "#22c55e") : weed(x + 8, y + 22, 44, "#22c55e");
+    case "crab": return A ? crab(x, y, .82, "#f97316") : "";
+    case "bones": {
+      const bone = (cx, cy, rot) => `<g transform="translate(${cx} ${cy}) rotate(${rot})">
+        <rect x="-26" y="-5" width="52" height="10" rx="5" fill="#ece2c8"/>
+        <circle cx="-27" cy="-6" r="8" fill="#ece2c8"/><circle cx="-27" cy="6" r="8" fill="#ece2c8"/>
+        <circle cx="27" cy="-6" r="8" fill="#ece2c8"/><circle cx="27" cy="6" r="8" fill="#ece2c8"/></g>`;
+      return A ? bone(x, y, -18) + bone(x, y + 4, 22) : bone(x, y, -8);
+    }
+    case "worms": return A ? tubeWorms(x, y + 14, .78, 3) : "";
+    case "rib": return A ? ribBone(x - 26, y + 16, .82) : "";
+    default: return "";
+  }
+}
+
+/* ---------- game state ---------- */
+const params = new URLSearchParams(location.search);
+const shotMode = params.has("shot");
+if (shotMode) document.body.classList.add("shot");
+const state = {
+  level: Math.min(4, Math.max(0, (parseInt(params.get("level") || "1", 10) || 1) - 1)),
+  found: new Set(),
+  score: parseInt(params.get("score") || "0", 10) || 0,
+  seconds: parseInt(params.get("t") || "0", 10) || 0,
+  hints: 0, mistakes: 0, finished: false,
+  hintIndex: -1, wrongMark: null,
+  completed: new Set(),
+};
+try {
+  (JSON.parse(localStorage.getItem("reefRiddleDone") || "[]")).forEach(i => state.completed.add(i));
+} catch (e) { /* storage unavailable: progress stays in memory */ }
+const preFound = parseInt(params.get("found") || "0", 10) || 0;
+for (let i = 0; i < Math.min(preFound, LEVELS[state.level].diffs.length); i++) state.found.add(i);
+if (preFound > 0 && !params.has("score")) state.score = preFound * 100;
+
+const $ = id => document.getElementById(id);
+let audioCtx = null;
+function beep(freq, dur, type = "sine", gain = .12, when = 0) {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const t = audioCtx.currentTime + when;
+    const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+    osc.type = type; osc.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(gain, t);
+    g.gain.exponentialRampToValueAtTime(.001, t + dur);
+    osc.connect(g).connect(audioCtx.destination);
+    osc.start(t); osc.stop(t + dur);
+  } catch (e) { /* sound is decoration only */ }
+}
+const sndGood = () => { beep(880, .16); beep(1318, .22, "sine", .1, .09); };
+const sndBad = () => beep(196, .24, "triangle", .13);
+const sndWin = () => [659, 880, 1108, 1318].forEach((f, i) => beep(f, .3, "sine", .11, i * .13));
+
+let toastTimer = 0;
+function toast(msg) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 1900);
+}
+
+function marker(d) {
+  const r = Math.max(27, d.r * .86);
+  return `<g class="markerRing">
+    <circle cx="${d.x}" cy="${d.y}" r="${r}" fill="none" stroke="rgba(255,255,255,.9)" stroke-width="8"/>
+    <circle cx="${d.x}" cy="${d.y}" r="${r}" fill="none" stroke="#ff2d55" stroke-width="4.6"/>
+    <circle cx="${r2(d.x + r * .72)}" cy="${r2(d.y - r * .72)}" r="13" fill="#ff2d55" stroke="#fff" stroke-width="3"/>
+    <path d="M${r2(d.x + r * .72 - 6)} ${r2(d.y - r * .72)} l4.4 4.6 l7.6 -9"
+      stroke="#fff" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+}
+function renderBoard(side) {
+  const lvl = LEVELS[state.level];
+  const uid = "L" + state.level + "S" + side;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Picture ${side === 0 ? "A" : "B"}">`;
+  svg += sceneBase(state.level, uid);
+  lvl.diffs.forEach(d => { svg += drawDiff(d, side); });
+  if (state.hintIndex >= 0 && !state.found.has(state.hintIndex)) {
+    const d = lvl.diffs[state.hintIndex];
+    svg += `<circle class="hintRing" cx="${d.x}" cy="${d.y}" r="${Math.max(30, d.r)}"
+      fill="none" stroke="#fde047" stroke-width="4.6" stroke-dasharray="9 7"/>`;
+  }
+  if (state.wrongMark && state.wrongMark.side === side) {
+    const m = state.wrongMark;
+    svg += `<g stroke="#ff2d55" stroke-width="6" stroke-linecap="round">
+      <path d="M${m.x - 13} ${m.y - 13} L${m.x + 13} ${m.y + 13}"/>
+      <path d="M${m.x + 13} ${m.y - 13} L${m.x - 13} ${m.y + 13}"/></g>`;
+  }
+  lvl.diffs.forEach((d, i) => { if (state.found.has(i)) svg += marker(d); });
+  svg += "</svg>";
+  $(side === 0 ? "svgA" : "svgB").innerHTML = svg;
+}
+function fmtTime(s) { return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+function renderHud() {
+  const lvl = LEVELS[state.level], total = lvl.diffs.length;
+  $("sceneName").textContent = "Level " + (state.level + 1) + " · " + lvl.name;
+  $("remainNum").textContent = total - state.found.size;
+  $("foundNum").textContent = state.found.size + " / " + total;
+  $("scoreNum").textContent = state.score;
+  $("timeNum").textContent = fmtTime(state.seconds);
+  $("dots").innerHTML = lvl.diffs.map((_, i) =>
+    `<i class="${state.found.has(i) ? "found" : ""}"></i>`).join("");
+  const nav = $("levelNav");
+  nav.innerHTML = LEVELS.map((l, i) =>
+    `<button type="button" data-level="${i}" class="${i === state.level ? "active" : ""} ${state.completed.has(i) ? "done" : ""}">
+      ${state.completed.has(i) ? "✓ " : ""}${i + 1}. ${["Reef","Wreck","Jellyfish","Deep","Whale Fall"][i]}</button>`).join("");
+  nav.querySelectorAll("button").forEach(b =>
+    b.addEventListener("click", () => startLevel(parseInt(b.dataset.level, 10))));
+}
+function render() { renderBoard(0); renderBoard(1); renderHud(); }
+
+function startLevel(i) {
+  state.level = i;
+  state.found = new Set();
+  state.seconds = 0;
+  state.hints = 0;
+  state.mistakes = 0;
+  state.finished = false;
+  state.hintIndex = -1;
+  state.wrongMark = null;
+  $("overlay").classList.remove("show");
+  render();
+}
+function finishLevel() {
+  state.finished = true;
+  state.completed.add(state.level);
+  try { localStorage.setItem("reefRiddleDone", JSON.stringify([...state.completed])); } catch (e) {}
+  const bonus = Math.max(0, 300 - state.seconds * 2);
+  state.score += bonus;
+  const last = state.level === LEVELS.length - 1;
+  $("cardTitle").textContent = last ? "You cleared the whole reef!" : "Level complete!";
+  $("cardText").textContent = LEVELS[state.level].name + " — every difference found in " + fmtTime(state.seconds) + ".";
+  $("cardScore").textContent = state.score + " pts";
+  $("cardDetail").textContent = "Time bonus +" + bonus + " · hints used " + state.hints + " · mistakes " + state.mistakes;
+  $("nextBtn").textContent = last ? "Play again from level 1" : "Next level →";
+  render();
+  sndWin();
+  setTimeout(() => $("overlay").classList.add("show"), shotMode ? 0 : 650);
+}
+function onBoardClick(side, ev) {
+  if (state.finished) return;
+  const board = $(side === 0 ? "boardA" : "boardB");
+  const rect = board.getBoundingClientRect();
+  const x = (ev.clientX - rect.left) / rect.width * W;
+  const y = (ev.clientY - rect.top) / rect.height * H;
+  const lvl = LEVELS[state.level];
+  let hit = -1, best = 1e9;
+  lvl.diffs.forEach((d, i) => {
+    if (state.found.has(i)) return;
+    const dist = Math.hypot(x - d.x, y - d.y);
+    if (dist <= d.r + 12 && dist < best) { best = dist; hit = i; }
+  });
+  if (hit >= 0) {
+    state.found.add(hit);
+    state.score += 100;
+    if (state.hintIndex === hit) state.hintIndex = -1;
+    sndGood();
+    const remain = lvl.diffs.length - state.found.size;
+    toast(remain > 0 ? "Found one! +100 · " + remain + " to go" : "Found the last one! +100");
+    render();
+    if (remain === 0) finishLevel();
+  } else {
+    state.mistakes++;
+    state.score = Math.max(0, state.score - 25);
+    state.wrongMark = { x: r2(x), y: r2(y), side };
+    sndBad();
+    toast("Not a difference −25");
+    board.classList.remove("shake");
+    void board.offsetWidth;
+    board.classList.add("shake");
+    render();
+    setTimeout(() => { state.wrongMark = null; render(); }, 620);
+  }
+}
+function useHint() {
+  if (state.finished) return;
+  const lvl = LEVELS[state.level];
+  const left = lvl.diffs.map((_, i) => i).filter(i => !state.found.has(i));
+  if (!left.length) return;
+  state.hintIndex = left[Math.floor(Math.random() * left.length)];
+  state.hints++;
+  state.score = Math.max(0, state.score - 30);
+  beep(1174, .18, "sine", .09);
+  toast("Hint −30 · follow the yellow ring");
+  render();
+  setTimeout(() => { state.hintIndex = -1; render(); }, 2600);
+}
+
+$("boardA").addEventListener("click", ev => onBoardClick(0, ev));
+$("boardB").addEventListener("click", ev => onBoardClick(1, ev));
+$("hintBtn").addEventListener("click", useHint);
+$("restartBtn").addEventListener("click", () => { startLevel(state.level); toast("Level restarted"); });
+$("nextBtn").addEventListener("click", () =>
+  startLevel(state.level === LEVELS.length - 1 ? 0 : state.level + 1));
+document.addEventListener("keydown", ev => {
+  const k = ev.key.toLowerCase();
+  if (k === "h") useHint();
+  else if (k === "r") startLevel(state.level);
+  else if (k >= "1" && k <= "5") startLevel(parseInt(k, 10) - 1);
+});
+setInterval(() => {
+  if (!state.finished && !shotMode) {
+    state.seconds++;
+    $("timeNum").textContent = fmtTime(state.seconds);
+  }
+}, 1000);
+
+render();
+window.__reefRiddle = { state, LEVELS, startLevel };
+</script>
+</body>
+</html>
